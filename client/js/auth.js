@@ -40,25 +40,25 @@ async function login() {
   const data = await res.json();
 
   if (res.ok) {
-  localStorage.setItem("token", data.token);
-  localStorage.setItem("role", data.role);
+    localStorage.setItem("token", data.token);
+    localStorage.setItem("role", data.role);
 
-  if (data.role === "student") {
-  window.location.href = "student-dashboard.html";
-} 
-else if (data.role === "reviewer") {
-  window.location.href = "reviewer-dashboard.html";
-}
-else if (data.role === "admin") {
-  window.location.href = "admin-dashboard.html";
-}
-
- else {
-    alert(data.message);
+    if (data.role === "student") {
+      window.location.href = "student-dashboard.html";
+    } else if (data.role === "reviewer") {
+      window.location.href = "reviewer-dashboard.html";
+    } else if (data.role === "admin") {
+      window.location.href = "admin-dashboard.html";
+    } else {
+      alert("Unknown user role");
+    }
+  } else {
+    alert(data.message || "Login failed");
   }
 }
-}
+
 function logout() {
   localStorage.removeItem("token");
+  localStorage.removeItem("role");
   window.location.href = "login.html";
 }

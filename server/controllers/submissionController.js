@@ -110,13 +110,17 @@ exports.getReviewerSubmissions = async (req, res) => {
 
 
 /* =========================================
-   REVIEWER APPROVE / REJECT SUBMISSION
+   REVIEWER AI REVIEW / APPROVE / REJECT SUBMISSION
 ========================================= */
 exports.reviewSubmission = async (req, res) => {
   try {
-    const { submissionId } = req.body;
+    const { submissionId, decision, feedback, action } = req.body;
 
-    const submission = await Submission.findById(submissionId);
+    if (!submissionId) {
+      return res.status(400).json({ message: "Submission ID is required" });
+    }
+
+    const submission = await Submission.findById(submissionId).populate("event");
 
     if (!submission) {
       return res.status(404).json({
@@ -124,19 +128,44 @@ exports.reviewSubmission = async (req, res) => {
       });
     }
 
-    // Generate AI review (for now using fileName)
-    const aiFeedback = await generateAIReview(
-      `File name: ${submission.fileName}`
-    );
+    if (
+      !submission.event ||
+      !submission.event.reviewers.some((id) => id.toString() === req.user.id)
+    ) {
+      return res.status(403).json({
+        message: "You are not assigned to review this event"
+      });
+    }
 
-    submission.aiFeedback = aiFeedback;
-    submission.status = "ai-reviewed";
+    if (decision && ["approved", "rejected"].includes(decision)) {
+      submission.status = decision;
+      if (typeof feedback === "string" && feedback.trim()) {
+        submission.reviewerFeedback = feedback.trim();
+      }
+      await submission.save();
 
-    await submission.save();
+      return res.status(200).json({
+        message: `Submission ${decision} successfully`,
+        submission
+      });
+    }
 
-    res.status(200).json({
-      message: "AI review generated successfully"
-    });
+    if (action === "ai" || !decision) {
+      const aiFeedback = await generateAIReview(
+        `File name: ${submission.fileName}`
+      );
+
+      submission.aiFeedback = aiFeedback;
+      submission.status = "ai-reviewed";
+      await submission.save();
+
+      return res.status(200).json({
+        message: "AI review generated successfully",
+        submission
+      });
+    }
+
+    return res.status(400).json({ message: "Invalid review decision" });
 
   } catch (error) {
     res.status(500).json({ message: error.message });
